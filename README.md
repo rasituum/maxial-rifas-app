@@ -58,6 +58,8 @@ The photo directory is never public static content. Symbolic links and non-regul
 
 ## Authentication and sessions
 
+The interface supports French and European Portuguese. On the first visit it uses the browser's preferred supported language, falling back to European Portuguese. The flag controls save an explicit preference in a browser cookie across visits and sign-outs.
+
 Each browser gets an independent session lasting eight hours from login. Sessions are held in bounded process memory (1,000 sessions), cleared on restart, and invalidated on logout. Capacity exhaustion returns 503. Run one process; multiple workers require a shared session store. The two shared accounts cannot identify individual users or revoke one person's access.
 
 Login allows ten attempts per client address per fifteen minutes, then returns 429. Limiter state is bounded to 10,000 addresses and resets on restart. Login, logout, uploads, and replacement confirmation require an `Origin` matching `APP_ORIGIN`; scripted clients must supply it too. Production uses Secure, HttpOnly, SameSite=Lax cookies. Protected responses prohibit caching. The app logs generic failure events without submitted credentials or secrets.
@@ -72,6 +74,20 @@ npm run lint
 npm test
 npm run build
 ```
+
+## Docker (local Linux host)
+
+Build the image with `docker build -t maxial-rifas-app:local .`. Configure `.env` as above and create the `photos` directory, then run:
+
+```sh
+docker run -d --name maxial-rifas-app --network host \
+  --user "$(id -u):$(id -g)" --env-file .env \
+  -e PHOTO_DIRECTORY=/photos \
+  --mount "type=bind,source=$(pwd)/photos,target=/photos" \
+  maxial-rifas-app:local
+```
+
+Host networking is needed because the application listens on loopback. Open the origin configured in `.env`, normally <http://localhost:3000>. The bind-mounted photo directory persists independently of the container. Stop and start the container with `docker stop maxial-rifas-app` and `docker start maxial-rifas-app`. This local setup is not a production deployment.
 
 Tests use Node's built-in runner, real HTTP listeners, temporary filesystem fixtures, and an injectable clock. They cover normalization, configuration, sessions, rate limiting, private image delivery, filesystem confinement, and the login/search/image/logout journey. A browser check additionally verifies visual layout and actual image rendering.
 

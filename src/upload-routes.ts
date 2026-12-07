@@ -20,7 +20,7 @@ async function requireLiveAdmin(req: Request, now: () => number): Promise<number
 /** Bind administrator upload, private preview, confirmation, and cancellation endpoints. */
 export function uploadRoutes(storage: UploadStorage, now = Date.now) {
   const router = Router();
-  router.get('/upload', (_req, res) => { res.send(uploadView()); });
+  router.get('/upload', (_req, res) => { res.send(uploadView('', { language: res.locals.language, returnTo: '/admin/upload' })); });
   router.post('/upload', async (req, res, next) => {
     let failure: unknown;
     let release: (() => void) | undefined;
@@ -40,7 +40,7 @@ export function uploadRoutes(storage: UploadStorage, now = Date.now) {
       destination = undefined;
       await storage.discard(source).catch(() => traceUpload('cleanup-failed')); source = undefined;
       release(); release = undefined;
-      if (result.pending) res.send(confirmationView(result.pending, false));
+      if (result.pending) res.send(confirmationView(result.pending, false, { language: res.locals.language, returnTo: 'review' }));
       else res.redirect(303, `/?number=${number}`);
     } catch (error) { failure = error; }
     finally {
@@ -57,7 +57,7 @@ export function uploadRoutes(storage: UploadStorage, now = Date.now) {
   router.post('/upload/:token/confirm', async (req, res) => {
     await requireLiveAdmin(req, now);
     const result = await storage.confirm(req.params.token as string, req.sessionID);
-    if (result.pending) res.status(409).send(confirmationView(result.pending, true));
+    if (result.pending) res.status(409).send(confirmationView(result.pending, true, { language: res.locals.language, returnTo: 'review' }));
     else res.redirect(303, `/?number=${result.number}`);
   });
   router.post('/upload/:token/cancel', async (req, res) => {
@@ -69,7 +69,7 @@ export function uploadRoutes(storage: UploadStorage, now = Date.now) {
     if (res.headersSent || res.destroyed) { next(error); return; }
     const status = error instanceof UploadError ? error.status : 500;
     if (status === 503) res.set('Retry-After', '5');
-    res.status(status).send(uploadView(error instanceof UploadError ? error.message : 'Photo temporarily unavailable. Please retry.'));
+    res.status(status).send(uploadView(error instanceof UploadError ? error.message : 'Photo temporarily unavailable. Please retry.', { language: res.locals.language, returnTo: '/admin/upload' }));
   });
   return router;
 }
